@@ -13,7 +13,10 @@ Hover a customer in a list of orders, click to open the details, step to the nex
   - [AI coding assistants (Laravel Boost)](#ai-coding-assistants-laravel-boost)
 - [Quick start](#quick-start)
 - [Table columns and infolist entries](#table-columns-and-infolist-entries)
+  - [Lists of related records](#lists-of-related-records)
+  - [Previewing files](#previewing-files)
 - [Describing a card: `QuickLook`](#describing-a-card-quicklook)
+  - [Buttons on the card](#buttons-on-the-card)
 - [Models without a resource](#models-without-a-resource)
 - [Select fields: the eye button](#select-fields-the-eye-button)
 - [Table row action](#table-row-action)
@@ -21,6 +24,7 @@ Hover a customer in a list of orders, click to open the details, step to the nex
 - [Outside a panel](#outside-a-panel)
 - [What the viewer sees](#what-the-viewer-sees)
 - [Panel settings](#panel-settings)
+  - [Sharing a link to an open record](#sharing-a-link-to-an-open-record)
 - [Multi-tenancy](#multi-tenancy)
 - [Permissions](#permissions)
 - [Security](#security)
@@ -158,7 +162,7 @@ TextColumn::make('customer.name')->quickLook(slideOver: false),
 TextColumn::make('customer.name')->quickLook(card: false),
 ```
 
-`quickLook(string | Closure | null $record = null, bool $card = true, bool $slideOver = true, string $cardAnchor = 'text')`
+`quickLook(string | Closure | null $record = null, bool $card = true, bool $slideOver = true, string $cardAnchor = 'text', ?string $many = null, int $limit = 20, bool | string $preview = false)`
 
 | Argument | Meaning |
 | --- | --- |
@@ -166,18 +170,55 @@ TextColumn::make('customer.name')->quickLook(card: false),
 | `$card` | `false`: no hover card; the click still opens the slide-over. |
 | `$slideOver` | `false`: only the card; the click does nothing special. |
 | `$cardAnchor` | `'text'` (default): place the card next to the visible text. `'column'`: use the table column edge, leaving a clear vertical path through its rows. Works per column or entry; entries without a table cell use the component bounds. Other values throw a `LogicException`. |
+| `$many` | A single relationship method name for a list of related records. Cannot be combined with `$record` or `slideOver: false`; ignores `$card`. |
+| `$limit` | Maximum list size, from 1 to 100 (default 20). Other values throw a `LogicException`. |
+| `$preview` | Opt-in file preview: `true` for the component/default disk, or a configured disk name. Cannot be combined with `$record` or `$many`. |
 
 Both `card: false` and `slideOver: false` together do nothing.
+
+### Previewing files
+
+Hover a contract or photo to see a thumbnail or file card; click to view PDFs, images and videos in a wide slide-over without leaving the page.
+
+```php
+TextColumn::make('contract_path')->quickLook(preview: 'contracts'),
+ImageColumn::make('photos')->disk('s3')->quickLook(preview: true),
+TextEntry::make('manual_url')->quickLook(preview: true),
+```
+
+The value comes from the row model's attribute named by the column or entry (dots follow relationships), as a string or an array of strings, including a JSON attribute cast to `array`. Up to the first 20 values are used. Empty values and unavailable files are omitted. The row model needs a look and the viewer must be allowed to view it. `preview` cannot be combined with `record` or `many`. Use `card: false` for click only, or `slideOver: false` for the hover card only. Preview cards cannot be pinned or compared.
+
+With `preview: true`, image columns and entries use their own disk; other components use `filament.default_filesystem_disk`, falling back to `filesystems.default`. Pass a string to select another configured disk; an unknown disk throws `LogicException`. Absolute HTTP(S) URLs are used directly and classified by their extension. Disk paths reject traversal, absolute paths and NUL bytes; their kind comes from Storage's MIME detection, never the extension. Images (including SVG), PDFs and MP4/WebM/Ogg/QuickTime videos are displayed; other files offer a download.
+
+Disk files use a five-minute temporary URL when the disk supports it. Otherwise, a five-minute signed, user-bound route streams the file. Record permissions and tenant scope are checked before generating URLs. PDFs use the browser's PDF viewer for page navigation. Some mobile browsers show only the first page inside an iframe; the **Open in a new tab** link below the PDF opens the full viewer. Images and videos show a translated message if loading fails.
+
+### Lists of related records
+
+Open related orders, tags or other records in a slide-over list, then click an item to see its details. Back returns to the list.
+
+```php
+TextColumn::make('orders_count')->counts('orders')->quickLook(many: 'orders'),
+TextColumn::make('unpaid_count')->quickLook(many: 'unpaidOrders', limit: 10),
+TextEntry::make('tags_count')->quickLook(many: 'tags'),
+```
+
+Use one relationship method name, without dots: `HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany` and `HasManyThrough` are supported. Define a filtered relationship such as `unpaidOrders()` on the model for a filtered list. Both the row model and the related model need a look, and the viewer must be allowed to view the row.
+
+The relationship's ordering is preserved; without an explicit order, records appear by descending related key. The default limit is 20, configurable from 1 to 100. Longer lists show a notice. Records outside the current tenant or denied by view permissions are omitted and do not count toward the displayed badge. The bounded query does not fetch replacements for omitted records. Empty lists still open and show an empty message.
+
+Lists open on click, with no hover card, footer actions, Open page link or Previous/Next navigation. When panel `deepLink()` is enabled, the list can also be shared with Copy link.
 
 ### Which relationships work
 
 Relationships that return **one** record: `BelongsTo`, `HasOne`, `MorphOne`, `HasOneThrough` and `MorphTo`. For a `MorphTo` the look is chosen by the type of the record, so one column can show customers in one row and suppliers in another.
 
+For a relationship returning many records, use [`quickLook(many: …)`](#lists-of-related-records).
+
 ### In-between cases
 
 - **The relationship is empty** (the order has no sales rep): nothing is added, the cell looks as before.
 - **The viewer may not see the record, or there is no look for its model** (a `MorphTo` that points at a model you have not described): nothing is added.
-- **A relationship that returns many records** (`HasMany`, `BelongsToMany`): not supported, the column is shown as before. See [Limitations](#limitations).
+- **A relationship that returns many records**: use `quickLook(many: 'orders')` to open a list. Without `many:`, the column is shown as before.
 - **The model is known but has no look** — the relationship is `BelongsTo Customer`, the row itself, or a closure that returned a customer, and the panel has no way to show a customer — is a setup mistake. Quick Look throws a `LogicException` when the page is drawn, and the message says how to fix it: add a resource for the model, or describe it with `->look(…)` (outside a panel, `QuickLook::register()`).
 - **A name that is not a relationship** (`quickLook('total')`) throws a `LogicException` that names the model and the name.
 - **Column names with JSON paths** (`meta.name`): the lookup stops at the first part that is not a relationship, so the row itself is used.
@@ -230,6 +271,7 @@ Everything is optional. What you leave out comes from the resource: the title fr
 | Method | What it sets |
 | --- | --- |
 | `title($attribute \| Closure)` | The heading of the card and the slide-over. A string is the name of an attribute (dots follow relationships: `'customer.name'`). |
+| `cardActions([...])` | Optional buttons on the card, including pinned cards (up to three usable actions). An array or a closure receiving the record. |
 | `description($attribute \| Closure)` | One line under the heading. |
 | `image($attribute \| Closure)` | A round picture. Only `http(s)` URLs and paths starting with `/` are used. |
 | `icon($icon \| Closure)` | Shown when there is no image. Heroicon enums, icon names and `Htmlable` icons work. |
@@ -261,6 +303,30 @@ The card is built as plain data: titles, descriptions, details and badges are tu
 - It appears after the cursor rests on the mark for 300 ms, or when the mark (or the row link around it) receives focus from the keyboard. It does not appear for focus that comes from a mouse click or from a modal moving focus into itself. It can be entered with the cursor, and closes 150 ms after the cursor leaves, when the page scrolls, or with Esc.
 - It shows a placeholder while loading. If the record is gone or the viewer may no longer see it, it says so: “This record could not be found. It may have been deleted, or you may not have access to it.”
 - Cards are remembered in the browser for 30 seconds (`cacheFor()`), and forgotten as soon as another Livewire component on the page finishes a request or the slide-over closes, so a value you just saved is not shown stale. A card that turns out to be missing is not remembered. If you move to another mark while a card is loading, the late answer is thrown away.
+
+### Buttons on the card
+
+Add one-touch buttons for calls, email, links, copying text or opening another record, without first opening the slide-over. The same buttons appear on a pinned card; comparison tables do not show them. Without `cardActions()`, the card is unchanged.
+
+```php
+use Qalainau\FilamentWarpQuickLook\CardAction;
+
+$quickLook->cardActions([
+    CardAction::phone('phone'),
+    CardAction::email(fn (Customer $record) => $record->email),
+    CardAction::url('website')->label('Website')->newTab(),
+]);
+
+// Other buttons you can choose:
+CardAction::copy('code')->label('Copy code');
+CardAction::record('accountManager');
+```
+
+Each factory accepts an attribute name (dots follow relationships) or a closure receiving the record. `record()` accepts a single-model relationship name or a closure returning a Model. Its default label is the target record's title; other buttons use translated labels. Use `label()` and `icon()` to override them, or `icon(null)` to hide the icon. `newTab()` applies only to URL buttons and adds `noopener noreferrer`.
+
+Only the **first three usable buttons** are shown in the given order; later buttons are silently discarded. Null, empty and unusable values are skipped. Phone numbers lose formatting and extra plus signs (only a leading plus is kept); numbers without digits and URI schemes are rejected. The original phone text is retained in the button title (up to 80 characters). Email addresses must pass email validation. URLs must use HTTP(S) or a local path beginning with `/` (not `//`). Copy values and labels are plain text with HTML tags removed, limited to 300 and 40 characters respectively.
+
+A record button appears only when its target has a look and the viewer can see it in the current tenant. Clicking it closes the card and opens that record's slide-over without previous/next navigation; closing returns focus to the original mark. Calls, emails, links and copy buttons keep the card open and are reachable with Tab.
 
 ## Models without a resource
 
@@ -407,6 +473,7 @@ use Filament\Support\Enums\Width;
 
 FilamentWarpQuickLookPlugin::make()
     ->look(Supplier::class, fn (QuickLook $look) => $look->title('name'))
+    ->deepLink()                         // share the open record in the URL (opt-in)
     ->hoverDelay(300)                    // milliseconds before the card appears
     ->cacheFor(30)                       // seconds a card is remembered; 0 asks every time
     ->hoverCards(false)                  // no cards in this panel; a click opens the slide-over
@@ -415,6 +482,14 @@ FilamentWarpQuickLookPlugin::make()
 ```
 
 `slideOverWidth()` is the default; a model's `width()` wins.
+
+### Sharing a link to an open record
+
+Enable sharing on a panel with `FilamentWarpQuickLookPlugin::make()->deepLink()`. Opening a record adds `?look=<signed-token>` to the current URL, preserving other query parameters and the hash. Use the **Copy link** icon beside the slide-over heading to copy the current page URL. Following that link opens the record automatically, without a previous/next list.
+
+Browser Back closes the slide-over. Previous/next, related records and the slide-over's Back button update the same history entry. Closing a record opened from a shared link removes the parameter. Links work only in the same panel and tenant; missing, deleted or unauthorized records show “Record not found”.
+
+Choose another query parameter with `->deepLink(parameter: 'record')` (a letter followed by letters, numbers, underscores or hyphens, up to 32 characters). This feature is off by default, leaving the URL unchanged. It requires the panel plugin and is unavailable for a standalone `<x-warp-quicklook::host />` outside a panel.
 
 ## Multi-tenancy
 
@@ -478,6 +553,8 @@ A record the viewer may not see is simply not marked; the cell looks exactly lik
 “Open page” is shown only if the viewer may open that page (the view page if the viewer can view, else the edit page if the viewer can edit). Without a page, the link is left out.
 
 ## Security
+
+- File previews authorize the row through its tenant-scoped look before issuing five-minute file URLs during a Livewire request. The fallback `warp-quicklook.file` route checks its URL signature, expiry, configured disk, safe path and the signed panel guard/user; it does not re-check the preview token or record permissions. Access can therefore last until the URL expires after a permission change. Native disk temporary URLs follow the storage provider's access rules. The fallback sets `nosniff`, private caching and `no-referrer`; SVG and download responses also receive `Content-Security-Policy: sandbox` (PDFs do not, so browser PDF viewers work).
 
 - **Signed tokens.** The cell does not carry the record's ID in the clear. It carries a token made on the server when the page is drawn: the kind of record, the record key, and a signature (HMAC-SHA256 with your `APP_KEY`, mixed with the panel id and the current tenant). Only records you put `quickLook()` on can be asked for. Changing the key or the kind makes the signature fail.
 - **Everything is checked again on every request.** A valid token is not a permission. For each request — card, open, go deeper, step, go back — the server finds the record again with the look's own query (scoped to the tenant) and checks the view permission. A wrong signature, a record that cannot be found, a record of another tenant and a record the viewer may not see all give the same answer, “not found”, so no one learns whether a record exists. No exception is thrown.
@@ -552,8 +629,8 @@ The card has the keys `missing`, `label`, `title`, `description`, `image`, `icon
 ## Limitations
 
 - **Read-only.** There is no editing in the slide-over, and no creating.
-- **Relationships that return many records** (`HasMany`, `BelongsToMany`) cannot be marked as a whole, and a multiple select gets no eye button. A column that shows a list of names is left as it is. Put `quickLook()` on a column of the single record, or render each record yourself with `<x-warp-quicklook::link>`.
-- **The card is a fixed layout:** type, picture or icon, title, description, badge and detail rows. No custom HTML.
+- **Relationships that return many records** open as bounded lists with [`quickLook(many: …)`](#lists-of-related-records), using a single relationship name. Multiple selects get no eye button. To mark each name separately, render each record with `<x-warp-quicklook::link>`.
+- **The card is a fixed layout (you can add buttons with `cardActions()`):** type, picture or icon, title, description, badge and detail rows. No custom HTML.
 - **Outside a panel, Filament's CSS and JavaScript must be on the page.**
 - **The eye button of a select opens any viewable record of the model,** not only the options of that select (see [Select fields](#select-fields-the-eye-button)).
 - **In tables whose rows are links, the keyboard opens the details with Space on the row link,** not with Tab to a separate button.
@@ -586,6 +663,20 @@ includes:
 ```
 
 The extension reads the macros that are registered when Larastan boots your app, so it needs [Larastan](https://github.com/larastan/larastan) (plain PHPStan does not boot the app). It also covers the macros your own app adds to Filament components.
+
+## Troubleshooting
+
+### `php artisan warp:doctor`
+
+If something does not work after installing or updating, run:
+
+```bash
+php artisan warp:doctor
+```
+
+It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. `php artisan about` also shows a short "Warp" section (versions and assets).
+
+When you contact support, please paste the output.
 
 ## Support
 

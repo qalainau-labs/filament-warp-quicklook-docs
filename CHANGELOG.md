@@ -4,6 +4,20 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- Opt-in `quickLook(preview: true)` or a disk name previews PDFs, images and videos in hover cards and a wide slide-over, with authorized five-minute file URLs.
+
+- Opt-in `quickLook(many: 'orders', limit: 20)` opens related records in an authorized, tenant-scoped list, with details, Back navigation and optional shared links.
+
+- Opt-in panel `deepLink()` shares the open slide-over record through a signed URL, with a Copy link button and browser Back support. URLs remain unchanged by default.
+
+- Optional `cardActions()` buttons on hover and pinned cards for calls, email, links, copying text and opening another viewable record. Shows up to three usable buttons; cards remain unchanged by default.
+- `php artisan warp:doctor` checks the installed Warp plugins in one go without changing anything: versions, the Filament and Livewire minimums, assets that were not published with `php artisan filament:assets`, migrations that have not run, saved rows without a tenant, and the queue. `php artisan about` shows a short "Warp" section. With several Warp plugins installed there is still one command and one section.
+- Focus rings and selected states stay visible with Windows high contrast (forced colors) and the increase contrast setting: they are drawn with lines instead of colors and shadows only. Nothing changes for other users.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added
