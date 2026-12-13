@@ -282,10 +282,52 @@ Everything is optional. What you leave out comes from the resource: the title fr
 | `openUrl(string \| Closure \| false)` | Where “Open page” goes. `false` hides it. |
 | `width(Width \| string)` | The width of the slide-over for this model. |
 | `label(string \| Closure)` | The small type name above the heading (“Customer”). Default: the model label of the resource with a capital first letter, or the class name of the model. |
+| `copyable(bool \| array \| Closure)` | Which values get a copy icon. Default: the description and every detail row. `false`: none. `['Phone']`: only those detail rows. See [Copy icons, long values and a dot beside the name](#copy-icons-long-values-and-a-dot-beside-the-name). |
+| `detailsLayout('inline' \| 'stacked')` | `inline` (default): labels on the left, values on the right. `stacked`: every value under its label. |
+| `dot($color, label: …)` | A small colored dot after every mark of the record (in tables, infolists and links), from the same rule as the badge. A `null` color shows no dot. |
 
 Values can be an attribute name or a closure that gets the record, as `$record` or typed by its model class.
 
 The card is built as plain data: titles, descriptions, details and badges are turned into text (enums, dates, booleans, `Htmlable` values and arrays are converted, HTML tags are removed). Dates are written the way the app's locale writes them (“Nov 13, 2026” in English, “13. Nov 2026” in German) in the Filament timezone, with the time when it is not midnight. Titles are cut at 200 characters, descriptions and detail values at 300, detail labels and the type name at 80, badges at 60. You cannot put custom HTML in the card; use `schema()` for the slide-over.
+
+### Copy icons, long values and a dot beside the name
+
+```php
+use Filament\Support\Icons\Heroicon;
+
+public static function quickLook(QuickLook $quickLook): QuickLook
+{
+    return $quickLook
+        ->badge(fn (Customer $record) => $record->isOverdue() ? 'Overdue' : null, color: 'danger')
+        ->dot(fn (Customer $record) => $record->isOverdue() ? 'danger' : null)
+        ->details(fn (Customer $record) => [
+            'Phone' => $record->phone,
+            'Balance' => $record->balanceSummary(), // "$13,246.25, $8,481.91 overdue since Nov 30"
+            'Account rep' => $record->accountManager?->name,
+        ])
+        ->copyable(['Phone'])
+        ->detailsLayout('stacked');
+}
+```
+
+**`copyable()`: which values get a copy icon.** By default the description and every detail row have one. Someone reading a card while on the phone may find that busy.
+
+| Value | Copy icons |
+| --- | --- |
+| `true` (default) | On the description and on every detail row. |
+| `false` | None on this card. |
+| `['Phone', 'Email']` | Only on the detail rows with these labels. The description gets none. Use the label as the card shows it: if you translate labels, pass the translated text (`[__('Phone')]`). |
+| `fn (Customer $record) => …` | A closure that gets the record and returns one of the values above. |
+
+The setting applies to the hover card, the pinned card and the comparison table. Copy buttons you add with `cardActions()` are not affected. Anything other than `true`, `false` or a list of labels throws an exception that says what to pass.
+
+**`detailsLayout()`: long values.** By default the labels sit in one column on the left, as wide as the longest label on that card (but never more than half of the card), and every value starts at the same place on the right. A long value wraps in its own column instead of moving under its label, so the rows stay lined up. On a narrow screen (up to 480 px wide) every value moves under its label. `->detailsLayout('stacked')` always puts every value under its label, which suits cards with long labels or long values. Any other value throws an exception. It also takes a closure that gets the record.
+
+**`dot()`: see it before opening the card.** The first argument is a Filament color name (`danger`, `warning`, `success`, `primary`, `info`, `gray` and your own panel colors). `null` or an empty string shows no dot; a value that is not a color name shows no dot either. Pass the same rule as the badge so the list tells you which records need a look without hovering.
+
+- It appears after the text of every mark of that record: table columns and infolist entries with `quickLook()`, and `<x-warp-quicklook::link>`. Rows with no look, or that the viewer may not see, get no mark and no dot.
+- The second argument, `label:`, says what the dot means (a string, or a closure that gets the record). Without it, the record's badge text is used, and without a badge, “Needs attention” in the viewer's language. Screen readers read it with the mark (`aria-description`). When the mark has no hover card (`card: false` or `hoverCards(false)`), the label is also the tooltip; with a card, hovering shows the card and its badge instead.
+- The dot is drawn with CSS after the text, so it survives Livewire updates and does not change the column's own content, `icon()` or `suffix()`.
 
 ### The slide-over
 
@@ -450,7 +492,7 @@ The page needs Filament's CSS and JavaScript because the slide-over uses Filamen
 
 ## What the viewer sees
 
-- **The mark:** a dotted underline under text (images, icons and badges get the pointer cursor only), a pointer cursor and keyboard focus (`tabindex="0"`, `role="button"`, `aria-haspopup="dialog"`; inside a row link the link keeps the focus, see [The slide-over](#the-slide-over)). `->indicator(false)` removes the underline.
+- **The mark:** a dotted underline under text (images, icons and badges get the pointer cursor only), a pointer cursor and keyboard focus (`tabindex="0"`, `role="button"`, `aria-haspopup="dialog"`; inside a row link the link keeps the focus, see [The slide-over](#the-slide-over)). `->indicator(false)` removes the underline. A colored dot after the text comes from the look's `dot()`.
 - **Nothing to see, nothing marked:** records that are empty, forbidden, or have no look get no underline, no card and no click behavior.
 - **Light and dark mode, and the width of a phone** are covered. Colors come from Filament's color variables.
 - **The page keeps its state** under the slide-over, because nothing on the page is reloaded.
@@ -461,7 +503,7 @@ Hover a record and use the pin button in the card header to keep its preview vis
 
 With a preview pinned, hover a different record of the same model and choose **Compare with pinned**. A Filament modal aligns their descriptions, badges, and preview detail fields. Rows with different displayed values are highlighted; a field present on only one record shows a dash on the other side. This compares the card data, not every attribute or the full resource infolist. Both records are fetched again through the usual authorization and tenant checks when comparison opens.
 
-Copy icons beside descriptions and detail values work in the hover card, pinned preview, and comparison table. They use Filament’s standard copy component, including keyboard controls and success/failure feedback. Existing `TextEntry::copyable()` and `TextColumn::copyable()` configurations in your resource remain independent.
+Copy icons beside descriptions and detail values work in the hover card, pinned preview, and comparison table. To show fewer of them, use [`copyable()`](#copy-icons-long-values-and-a-dot-beside-the-name). They use Filament’s standard copy component, including keyboard controls and success/failure feedback. Existing `TextEntry::copyable()` and `TextColumn::copyable()` configurations in your resource remain independent.
 
 No additional configuration is required. The demo’s “Pin & compare” page has a separate example for each operation.
 
@@ -625,7 +667,32 @@ it('opens the slide-over', function () {
 });
 ```
 
-The card has the keys `missing`, `label`, `title`, `description`, `image`, `icon`, `badge`, `details` and `url`. For a column, check the attributes: `QuickLook::attributes($record)` is `[]` when the record would not be marked.
+The card has the keys `missing`, `label`, `title`, `description`, `image`, `icon`, `badge`, `details` and `url`. For a column, check the attributes: `QuickLook::attributes($record)` is `[]` when the record would not be marked. A detail row without a copy icon has `'copy' => false`; a card whose description has no copy icon has `'copyDescription' => false`; a stacked card has `'detailsLayout' => 'stacked'`. A record with a dot has `data-warp-quicklook-dot` (the color name) and `data-warp-quicklook-dot-label` in `QuickLook::attributes($record)`.
+
+### Browser tests (Playwright, Dusk, Pest browser tests)
+
+Find the parts of Quick Look by these attributes, not by CSS class names (classes may change between releases; these attributes do not):
+
+| Attribute | Where |
+| --- | --- |
+| `[data-warp-quicklook]` | Every mark (a value with `quickLook()`). |
+| `[data-warp-quicklook-dot]` | A mark with a dot. The value is the color name; `data-warp-quicklook-dot-label` is its meaning. |
+| `[data-warp-quicklook-part="card"]` | The hover card. `data-status` is `loading`, `ready` or `missing`. |
+| `[data-warp-quicklook-part="slide-over"]` | The slide-over. `data-status` is `open` or `closed` (the element stays on the page when closed). |
+| `[data-warp-quicklook-part="pinned"]` | The pinned card. |
+| `[data-warp-quicklook-part="comparison"]` | The comparison of two records. `data-status` is `open` or `closed`. |
+
+Wait for the card after hovering a mark (Playwright):
+
+```js
+await page.locator('[data-warp-quicklook]', { hasText: 'Acme' }).first().hover()
+await expect(page.locator('[data-warp-quicklook-part="card"][data-status="ready"]')).toContainText('Acme')
+
+// Click to open the slide-over, Escape to close it
+await page.locator('[data-warp-quicklook]', { hasText: 'Acme' }).first().click()
+await expect(page.locator('[data-warp-quicklook-part="slide-over"][data-status="open"]')).toContainText('Acme')
+```
+
 
 ## Limitations
 

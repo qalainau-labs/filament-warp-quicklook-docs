@@ -4,6 +4,23 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+### Added
+
+- `QuickLook::copyable()` chooses which values on the card get a copy icon: `false` for none, or a list of detail labels such as `['Phone']` for only those rows. The default is unchanged (the description and every detail row). It applies to the hover card, the pinned card and the comparison table.
+- `QuickLook::detailsLayout('stacked')` puts every detail value under its label.
+- `QuickLook::dot()` shows a small colored dot after every mark of a record in tables, infolists and links, from the same rule as the badge (for example a red dot for customers with overdue invoices), so the list shows which records need a look before you hover. Its meaning is read by screen readers and, when there is no hover card, shown as a tooltip. It defaults to the badge text, or “Needs attention” in 10 languages.
+- Attributes for browser tests that do not depend on CSS class names: `data-warp-quicklook-part="card"` (with `data-status`), `"slide-over"` and `"comparison"` (with `data-status` `open` or `closed`), `"pinned"`, and `data-warp-quicklook-dot` on marks with a dot. The README has a Playwright example that waits for the card.
+
+### Fixed
+
+- In panels with `->spa()`, clicking a value with `quickLook()` in a table whose rows are links (any resource table with a view or edit page) went to the row's page instead of opening the slide-over. Livewire starts that navigation when the mouse button goes down, before the click. The mark now keeps the press, and the rest of the row still opens the row's page.
+
+### Changed
+
+- The detail rows of a card now line up: the labels share one column as wide as the longest label on the card (at most half the card), and a long value such as “$13,246.25, $8,481.91 overdue since Nov 30” wraps on the right instead of moving under its label. A value that cannot wrap, such as an email address, keeps its width and the labels wrap instead. On screens up to 480 px wide every value is under its label, as before for long values.
+
 ## [1.3.1] - 2026-12-13
 
 ### Fixed
