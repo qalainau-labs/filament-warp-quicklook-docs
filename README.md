@@ -301,6 +301,7 @@ The card is built as plain data: titles, descriptions, details and badges are tu
 ### The card
 
 - It appears after the cursor rests on the mark for 300 ms, or when the mark (or the row link around it) receives focus from the keyboard. It does not appear for focus that comes from a mouse click or from a modal moving focus into itself. It can be entered with the cursor, and closes 150 ms after the cursor leaves, when the page scrolls, or with Esc.
+- It opens beside the mark and shows all of its rows and buttons whenever the screen is tall enough. Near the bottom of the screen it moves up instead of getting cut off. It scrolls inside only when it is taller than the screen, or when a narrow screen puts it above or below the mark and neither side has room. Then it uses the larger side and does not cover the mark.
 - It shows a placeholder while loading. If the record is gone or the viewer may no longer see it, it says so: “This record could not be found. It may have been deleted, or you may not have access to it.”
 - Cards are remembered in the browser for 30 seconds (`cacheFor()`), and forgotten as soon as another Livewire component on the page finishes a request or the slide-over closes, so a value you just saved is not shown stale. A card that turns out to be missing is not remembered. If you move to another mark while a card is loading, the late answer is thrown away.
 

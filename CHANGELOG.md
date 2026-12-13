@@ -4,6 +4,12 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-13
+
+### Fixed
+
+- Hover cards with many rows are no longer cut to a fixed height with a scrollbar that hides the Call, Send email and View details buttons. The card now shows its full height whenever the screen has room, moving up beside a row near the bottom of the screen. It only scrolls when it is taller than the screen, and a card above or below the link shrinks to the free space instead of covering the link.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
