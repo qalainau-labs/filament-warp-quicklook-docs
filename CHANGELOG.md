@@ -4,6 +4,12 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+### Fixed
+
+- File previews read the type a storage disk reports more strictly (upper case, parameters and unusual image types), so only real images, PDFs and videos are shown in the browser and everything else is downloaded.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
