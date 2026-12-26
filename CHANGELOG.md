@@ -4,6 +4,16 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+### Security
+
+- A preview of a path in a row of a JSON column (`photos.0.path`) no longer opens a file only because its path stands in the row.
+
+### Changed
+
+- Such a preview opens only files with a generated name, as `FileUpload` gives them. To preview other files of a row, name an accessor of your model. Other previews work as before.
+
 ## [1.4.1] - 2026-12-22
 
 ### Fixed
