@@ -4,6 +4,14 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- Pressing Next, Previous or Back several times in a row, with the keys or the mouse, now moves once for every press. Before, presses made while a record was loading were partly lost.
+
 ## [1.5.0] - 2026-12-26
 
 ### Security
