@@ -4,6 +4,14 @@ All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-28
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- The hover card could stay open after the pointer left the name: when the pointer crossed another Quick Look column on its way out, or when the table was refreshed while the card was open. It now closes.
+
 ## [1.5.1] - 2026-12-27
 
 Run `php artisan filament:assets` after this update.
