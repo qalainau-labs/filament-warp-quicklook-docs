@@ -2,7 +2,20 @@
 
 All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-30
+
+Run `php artisan filament:assets` after this update.
+
+### Added
+
+- `quickLook(icon: true)` shows an eye icon (or an icon of your choice) after the text of a column or entry. With `textOpens: 'page'`, the text opens the page of the record and only the icon opens Quick Look.
+- Several looks per model: `QuickLook::variant('compact', …)` describes a named look that starts from the default one, and `quickLook(look: 'compact')` chooses it per column, entry, select, link or row action.
+- `Detail::badge()` shows a value in `details()` as one or several colored badges. Enums that implement `HasLabel`, `HasColor` and `HasIcon` bring their own label, color and icon.
+- `QuickLook::entries()` lists the most recent related records under the details, such as the last three messages, each with a title, a date and a two-line excerpt. Entries the viewer may not see are left out.
+
+### Fixed
+
+- The hover card opened too far from its mark when the mark contained text hidden for screen readers. Hidden text is no longer measured.
 
 ## [1.5.2] - 2026-12-28
 

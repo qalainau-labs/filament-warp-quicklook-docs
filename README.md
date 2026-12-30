@@ -13,9 +13,13 @@ Hover a customer in a list of orders, click to open the details, step to the nex
   - [AI coding assistants (Laravel Boost)](#ai-coding-assistants-laravel-boost)
 - [Quick start](#quick-start)
 - [Table columns and infolist entries](#table-columns-and-infolist-entries)
+  - [An icon after the text](#an-icon-after-the-text)
   - [Lists of related records](#lists-of-related-records)
   - [Previewing files](#previewing-files)
 - [Describing a card: `QuickLook`](#describing-a-card-quicklook)
+  - [Badges in the detail rows](#badges-in-the-detail-rows)
+  - [Recent entries under the details](#recent-entries-under-the-details)
+  - [Several looks for one model](#several-looks-for-one-model)
   - [Buttons on the card](#buttons-on-the-card)
 - [Models without a resource](#models-without-a-resource)
 - [Select fields: the eye button](#select-fields-the-eye-button)
@@ -162,7 +166,7 @@ TextColumn::make('customer.name')->quickLook(slideOver: false),
 TextColumn::make('customer.name')->quickLook(card: false),
 ```
 
-`quickLook(string | Closure | null $record = null, bool $card = true, bool $slideOver = true, string $cardAnchor = 'text', ?string $many = null, int $limit = 20, bool | string $preview = false)`
+`quickLook(string | Closure | null $record = null, bool $card = true, bool $slideOver = true, string $cardAnchor = 'text', ?string $many = null, int $limit = 20, bool | string $preview = false, ?string $look = null, bool | string | BackedEnum | Htmlable $icon = false, string $textOpens = 'slideOver')`
 
 | Argument | Meaning |
 | --- | --- |
@@ -174,7 +178,37 @@ TextColumn::make('customer.name')->quickLook(card: false),
 | `$limit` | Maximum list size, from 1 to 100 (default 20). Other values throw a `LogicException`. |
 | `$preview` | Opt-in file preview: `true` for the component/default disk, or a configured disk name. Cannot be combined with `$record` or `$many`. |
 
+| `$look` | The name of a look made with [`variant()`](#several-looks-for-one-model). `null`: the default look. Cannot be combined with `$many` or `$preview`. |
+| `$icon` | `true`: an eye icon after the text. Or an icon of your choice. See [An icon after the text](#an-icon-after-the-text). |
+| `$textOpens` | `'slideOver'` (default): the text and the icon both open Quick Look. `'page'`: the text opens the page of the record, only the icon opens Quick Look. Needs `$icon`. |
+
 Both `card: false` and `slideOver: false` together do nothing.
+
+### An icon after the text
+
+An icon makes the preview easy to spot, especially on a phone, where nothing can be hovered.
+
+```php
+use Filament\Support\Icons\Heroicon;
+
+// An eye after the text. Text and icon both open Quick Look
+TextColumn::make('customer.name')->quickLook(icon: true),
+
+// The text opens the customer's page, the icon shows the card and opens the slide-over
+TextColumn::make('customer.name')->quickLook(icon: true, textOpens: 'page'),
+
+// Another icon
+TextColumn::make('number')->quickLook(icon: Heroicon::OutlinedInformationCircle, textOpens: 'page'),
+```
+
+With `textOpens: 'page'`:
+
+- The page is the one “Open page” goes to: the resource's view page, then its edit page, or your `openUrl()`. If the column already has a `url()` or an `action()`, that is kept.
+- The text is a normal link: it opens in a new tab with Ctrl or ⌘, and it works with `->spa()`.
+- With the keyboard, Tab stops on the link: Enter opens the page, Space opens Quick Look. If the text has no page to open, Tab stops on the icon.
+- The text has no dotted underline, because it no longer opens Quick Look.
+
+The icon works on `TextColumn` and `TextEntry`; other columns and entries throw a `LogicException`. It is placed after your own `suffix()`. A row without a value, or whose record the viewer may not see, has no icon. Tables drawn by Warp Table do not show the icon: with the default `textOpens` the cell still opens Quick Look, but with `textOpens: 'page'` it only opens the page, so leave `textOpens` out there.
 
 ### Previewing files
 
@@ -231,7 +265,7 @@ When you open the slide-over from a column of a table (or with `QuickLookAction`
 
 ![The card with no setup, the card built with quickLook() (logo, badge, four details), and the details in a slide-over](https://raw.githubusercontent.com/qalainau-labs/filament-warp-quicklook-docs/main/art/describe.png)
 
-You describe how a model looks **once, per model**, and every column, entry and select that points at that model shows the same card. For a model with a resource, add a static `quickLook()` method to the resource:
+You describe how a model looks **once, per model**, and every column, entry and select that points at that model shows the same card (for a second look in some places, see [Several looks for one model](#several-looks-for-one-model)). For a model with a resource, add a static `quickLook()` method to the resource:
 
 ```php
 use Filament\Actions\Action;
@@ -276,7 +310,9 @@ Everything is optional. What you leave out comes from the resource: the title fr
 | `image($attribute \| Closure)` | A round picture. Only `http(s)` URLs and paths starting with `/` are used. |
 | `icon($icon \| Closure)` | Shown when there is no image. Heroicon enums, icon names and `Htmlable` icons work. |
 | `badge($label, color: …)` | A badge next to the heading. The color is a Filament color name (`success`, `danger`, …); anything else is gray. A `null` label shows no badge. |
-| `details(['Label' => 'attribute' \| Closure])` | The “label: value” rows of the card (up to 12). Rows whose value is `null` or empty are left out. To translate the labels, pass a closure that returns the array: `->details(fn (Customer $record) => [__('Phone') => $record->phone])`. In that array the values are used as they are (not as attribute names); closures inside it are still called. |
+| `details(['Label' => 'attribute' \| Closure \| Detail::badge(…)])` | The “label: value” rows of the card (up to 12). Rows whose value is `null` or empty are left out. To translate the labels, pass a closure that returns the array: `->details(fn (Customer $record) => [__('Phone') => $record->phone])`. In that array the values are used as they are (not as attribute names); closures inside it are still called. |
+| `entries('messages', …)` | The most recent related records under the details. See [Recent entries under the details](#recent-entries-under-the-details). |
+| `variant('name', Closure)` | Another look for the same model, chosen per column. See [Several looks for one model](#several-looks-for-one-model). |
 | `schema([…])` | What the slide-over shows: any infolist components. It also takes a closure. Replaces the infolist of the resource. |
 | `actions([…])` | Buttons at the bottom of the slide-over. They get the record (`fn (Customer $record) => …`) and may open modals. |
 | `openUrl(string \| Closure \| false)` | Where “Open page” goes. `false` hides it. |
@@ -289,6 +325,85 @@ Everything is optional. What you leave out comes from the resource: the title fr
 Values can be an attribute name or a closure that gets the record, as `$record` or typed by its model class.
 
 The card is built as plain data: titles, descriptions, details and badges are turned into text (enums, dates, booleans, `Htmlable` values and arrays are converted, HTML tags are removed). Dates are written the way the app's locale writes them (“Nov 13, 2026” in English, “13. Nov 2026” in German) in the Filament timezone, with the time when it is not midnight. Titles are cut at 200 characters, descriptions and detail values at 300, detail labels and the type name at 80, badges at 60. You cannot put custom HTML in the card; use `schema()` for the slide-over.
+
+### Badges in the detail rows
+
+`Detail::badge()` shows a value as a colored badge instead of plain text. Each row has its own color.
+
+```php
+use Qalainau\FilamentWarpQuickLook\Detail;
+
+->details([
+    'Status' => Detail::badge('status'),
+    'Alert' => Detail::badge(fn (WorkOrder $record) => $record->alertLabel(), color: 'danger'),
+    'Tags' => Detail::badge('tags', color: fn (string $state) => $state === 'Urgent' ? 'warning' : 'gray'),
+    'Location' => 'location',
+])
+```
+
+`Detail::badge($value, color: null, icon: null)`
+
+- **`$value`**: an attribute name (dots follow relationships) or a closure that gets the record. An array or a collection gives several badges, up to 8. An empty value leaves the row out.
+- **Enums** that implement Filament's `HasLabel`, `HasColor` and `HasIcon` bring their own label, color and icon; there is nothing to add.
+- **`color`**: a Filament color name (`success`, `danger`, …) or a palette such as `Color::Amber`. Without one, and without `HasColor`, the badge is gray. **`icon`**: a Heroicon or an icon name. Both win over the enum, and both take a closure that gets the value of that badge as `$state` and the record as `$record`.
+- Inside `->details(fn ($record) => […])` the value is used as it is, not as an attribute name: `Detail::badge($record->status)`.
+
+Badge rows have no copy icon. When two cards are compared, badges are shown as text.
+
+### Recent entries under the details
+
+`entries()` lists the newest related records under the details: the last messages of a support request, the last visits of a work order.
+
+```php
+->entries('messages', limit: 3, title: 'author.name', date: 'created_at', body: 'content')
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `$source` | The name of a relationship that returns many records (`HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany`, `HasManyThrough`). Or a closure that gets the record and returns a query, a collection or an array. `null`: no list. |
+| `limit` | How many entries, from 1 to 10. Default 3. |
+| `title`, `date`, `body` | What each entry shows; give at least one. An attribute name (dots follow relationships, which are loaded together) or a closure that gets the entry as `$entry`. |
+| `heading` | The line above the list. Default: the plural name of the related model's look, or the name of the relationship. |
+
+- **Order.** With a relationship and a `date` that is an attribute name, the newest entries by that date come first, even if the relationship has its own order. The name must be a column of the related table. Without such a date, the order of the relationship is kept, or the newest key comes first. With a closure, your order is kept.
+- **Text.** The body is cut to two lines. HTML is turned into plain text, so messages from a rich editor can be used as they are.
+- **Who sees what.** Every entry is checked. If the related model has a look in this panel, its tenant scope and its view permission apply; otherwise the policy's `view` does, and without a policy everyone who sees the card sees the entry. Entries the viewer may not see are left out and older ones take their place (up to five times the limit is searched). From a closure, permissions are checked the same way, but limiting the records to the tenant is up to your query.
+- Without entries, nothing is shown. The list is on the hover card and the pinned card, not in the slide-over: use `schema()` there. The entries are loaded only when a card is opened, not with the table.
+
+### Several looks for one model
+
+Describe a second look with `variant()` and choose it where you need it: a short card in a dashboard widget, a detailed one in the main list.
+
+```php
+public static function quickLook(QuickLook $quickLook): QuickLook
+{
+    return $quickLook
+        ->details([
+            'Status' => Detail::badge('status'),
+            'Location' => 'location',
+            'Contact' => 'contact.name',
+        ])
+        ->entries('messages', title: 'author.name', date: 'created_at', body: 'content')
+        ->variant('compact', fn (QuickLook $look) => $look
+            ->details(['Status' => Detail::badge('status')])
+            ->entries(null));
+}
+```
+
+```php
+TextColumn::make('number')->quickLook(),                  // the default look
+TextColumn::make('number')->quickLook(look: 'compact'),   // the short one
+Select::make('work_order_id')->relationship('workOrder', 'number')->quickLook(look: 'compact'),
+QuickLookAction::make()->look('compact'),
+```
+
+```blade
+<x-warp-quicklook::link :record="$workOrder" look="compact">{{ $workOrder->number }}</x-warp-quicklook::link>
+```
+
+A variant starts from the default look and changes only what you set in it, for the card and the slide-over alike. It works the same in a resource, in the plugin's `look()` and in `QuickLook::register()`; `QuickLook::attributes($record, look: 'compact')` and `QuickLook::token($record, look: 'compact')` take the name too.
+
+Who may see a record does not depend on the look: `authorize()`, `query()` and `scopedToTenant()` belong outside the variant and apply to all of them (setting them inside throws a `LogicException`). So does the name of a look that does not exist; the message lists the ones there are. Two cards can be compared when they use the same look.
 
 ### Copy icons, long values and a dot beside the name
 
@@ -698,11 +813,12 @@ await expect(page.locator('[data-warp-quicklook-part="slide-over"][data-status="
 
 - **Read-only.** There is no editing in the slide-over, and no creating.
 - **Relationships that return many records** open as bounded lists with [`quickLook(many: …)`](#lists-of-related-records), using a single relationship name. Multiple selects get no eye button. To mark each name separately, render each record with `<x-warp-quicklook::link>`.
-- **The card is a fixed layout (you can add buttons with `cardActions()`):** type, picture or icon, title, description, badge and detail rows. No custom HTML.
+- **The card is a fixed layout (you can add buttons with `cardActions()`):** type, picture or icon, title, description, badge, detail rows (text or badges) and recent entries. No custom HTML.
 - **Outside a panel, Filament's CSS and JavaScript must be on the page.**
 - **The eye button of a select opens any viewable record of the model,** not only the options of that select (see [Select fields](#select-fields-the-eye-button)).
 - **In tables whose rows are links, the keyboard opens the details with Space on the row link,** not with Tab to a separate button.
-- **One look per model and panel.** Which cards a model shows does not depend on the column; describe the model once.
+- **Recent entries are on the card only,** not in the slide-over and not in the comparison of two cards.
+- **The icon after the text works on `TextColumn` and `TextEntry`,** and is not drawn by Warp Table's canvas table.
 - **Previous and next** work for the records of one table column, at most 500, in the order they are on the screen. They are not available from an infolist entry, a select or the Blade component.
 - **Hover is for mouse users.** On touch screens, a tap opens the slide-over.
 
@@ -756,4 +872,4 @@ Warp Quick Look is commercial software. See [LICENSE.md](LICENSE.md).
 
 ## Warp Table
 
-Warp Quick Look also works with Warp Table’s canvas table (`->warp()`). Use `->quickLook()` on a column as usual: the dotted indicator, hover card, click and keyboard activation, previous/next through the page, and returning focus to the viewed row are supported. Warp Table is optional; native Filament tables work as before.
+Warp Quick Look also works with Warp Table’s canvas table (`->warp()`). Use `->quickLook()` on a column as usual: the dotted indicator, hover card, click and keyboard activation, previous/next through the page, and returning focus to the viewed row are supported. The icon of `quickLook(icon: …)` is not drawn on the canvas, so leave out `textOpens: 'page'` there. Warp Table is optional; native Filament tables work as before.
