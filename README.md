@@ -21,6 +21,7 @@ Hover a customer in a list of orders, click to open the details, step to the nex
   - [Recent entries under the details](#recent-entries-under-the-details)
   - [Several looks for one model](#several-looks-for-one-model)
   - [Buttons on the card](#buttons-on-the-card)
+  - [The card's buttons and entries on a phone](#the-cards-buttons-and-entries-on-a-phone)
 - [Models without a resource](#models-without-a-resource)
 - [Select fields: the eye button](#select-fields-the-eye-button)
 - [Table row action](#table-row-action)
@@ -311,6 +312,7 @@ Everything is optional. What you leave out comes from the resource: the title fr
 | `icon($icon \| Closure)` | Shown when there is no image. Heroicon enums, icon names and `Htmlable` icons work. |
 | `badge($label, color: …)` | A badge next to the heading. The color is a Filament color name (`success`, `danger`, …); anything else is gray. A `null` label shows no badge. |
 | `details(['Label' => 'attribute' \| Closure \| Detail::badge(…)])` | The “label: value” rows of the card (up to 12). Rows whose value is `null` or empty are left out. To translate the labels, pass a closure that returns the array: `->details(fn (Customer $record) => [__('Phone') => $record->phone])`. In that array the values are used as they are (not as attribute names); closures inside it are still called. |
+| `cardInSlideOver()` | Shows the card's buttons and recent entries in the slide-over too, for phones. See [The card's buttons and entries on a phone](#the-cards-buttons-and-entries-on-a-phone). |
 | `entries('messages', …)` | The most recent related records under the details. See [Recent entries under the details](#recent-entries-under-the-details). |
 | `variant('name', Closure)` | Another look for the same model, chosen per column. See [Several looks for one model](#several-looks-for-one-model). |
 | `schema([…])` | What the slide-over shows: any infolist components. It also takes a closure. Replaces the infolist of the resource. |
@@ -368,7 +370,7 @@ Badge rows have no copy icon. When two cards are compared, badges are shown as t
 - **Order.** With a relationship and a `date` that is an attribute name, the newest entries by that date come first, even if the relationship has its own order. The name must be a column of the related table. Without such a date, the order of the relationship is kept, or the newest key comes first. With a closure, your order is kept.
 - **Text.** The body is cut to two lines. HTML is turned into plain text, so messages from a rich editor can be used as they are.
 - **Who sees what.** Every entry is checked. If the related model has a look in this panel, its tenant scope and its view permission apply; otherwise the policy's `view` does, and without a policy everyone who sees the card sees the entry. Entries the viewer may not see are left out and older ones take their place (up to five times the limit is searched). From a closure, permissions are checked the same way, but limiting the records to the tenant is up to your query.
-- Without entries, nothing is shown. The list is on the hover card and the pinned card, not in the slide-over: use `schema()` there. The entries are loaded only when a card is opened, not with the table.
+- Without entries, nothing is shown. The list is on the hover card and the pinned card. Add [`cardInSlideOver()`](#the-cards-buttons-and-entries-on-a-phone) to show it in the slide-over too. The entries are loaded only when a card (or, with that option, the slide-over) is opened, not with the table.
 
 ### Several looks for one model
 
@@ -451,7 +453,7 @@ The setting applies to the hover card, the pinned card and the comparison table.
 - **Going deeper:** a related record inside the slide-over, marked with `quickLook()` in your `schema()`, **replaces** the content and a “Back to …” link appears. Slide-overs are never stacked on each other.
 - **Footer:** the `actions()` you gave, and “Open page”.
 - **Closing:** Esc, the close button, or a click outside. Focus returns to the element that opened it, or, after Previous or Next, to the mark of the record that was shown (when it is on the page).
-- **On touch screens** there is no hover: a tap opens the slide-over directly. On a phone, the slide-over is full width.
+- **On touch screens** there is no hover: a tap opens the slide-over directly. The card's buttons and recent entries appear there only with [`cardInSlideOver()`](#the-cards-buttons-and-entries-on-a-phone). On a phone, the slide-over is full width.
 - **From inside another modal** (an action modal with an infolist, for example) it opens on top. Esc closes only the slide-over, and focus returns into the modal. An action modal opened from the slide-over's own buttons sits on top of it, and Esc closes that first.
 - **When the server fails** while a record is being opened, the slide-over says that the preview could not be loaded and offers “Try again”.
 - **When the record goes away** while the slide-over is open (deleted, or the permission was taken away), the next request shows “This record could not be found.” instead of failing.
@@ -486,6 +488,27 @@ Each factory accepts an attribute name (dots follow relationships) or a closure 
 Only the **first three usable buttons** are shown in the given order; later buttons are silently discarded. Null, empty and unusable values are skipped. Phone numbers lose formatting and extra plus signs (only a leading plus is kept); numbers without digits and URI schemes are rejected. The original phone text is retained in the button title (up to 80 characters). Email addresses must pass email validation. URLs must use HTTP(S) or a local path beginning with `/` (not `//`). Copy values and labels are plain text with HTML tags removed, limited to 300 and 40 characters respectively.
 
 A record button appears only when its target has a look and the viewer can see it in the current tenant. Clicking it closes the card and opens that record's slide-over without previous/next navigation; closing returns focus to the original mark. Calls, emails, links and copy buttons keep the card open and are reachable with Tab.
+
+### The card's buttons and entries on a phone
+
+A touch screen has no hover card: a tap opens the slide-over. So the buttons of `cardActions()` and the list of `entries()` cannot be reached on a phone unless you show them in the slide-over too:
+
+```php
+$quickLook
+    ->cardActions([
+        CardAction::phone('phone'),
+        CardAction::email('email'),
+    ])
+    ->entries('messages', title: 'author.name', date: 'created_at', body: 'content')
+    ->cardInSlideOver();
+```
+
+- The buttons are above the content of the slide-over, the entries below it, on every screen size. The hover card does not change.
+- Choose one of them with `->cardInSlideOver(entries: false)` or `->cardInSlideOver(actions: false)`.
+- The slide-over has more room than the card, so it shows up to 12 usable buttons instead of three.
+- A record button replaces the content of the slide-over, and “Back to …” returns.
+- It is off by default. If you already repeated these buttons with `actions()`, or the entries in your `schema()`, remove them there when you turn it on.
+- The entries are loaded again on each request of the slide-over, with the same permission checks as on the card.
 
 ## Models without a resource
 
@@ -819,7 +842,7 @@ await expect(page.locator('[data-warp-quicklook-part="slide-over"][data-status="
 - **Outside a panel, Filament's CSS and JavaScript must be on the page.**
 - **The eye button of a select opens any viewable record of the model,** not only the options of that select (see [Select fields](#select-fields-the-eye-button)).
 - **In tables whose rows are links, the keyboard opens the details with Space on the row link,** not with Tab to a separate button.
-- **Recent entries are on the card only,** not in the slide-over and not in the comparison of two cards.
+- **Recent entries are on the card,** in the slide-over only with `cardInSlideOver()`, and never in the comparison of two cards.
 - **The icon after the text works on `TextColumn` and `TextEntry`,** and is not drawn by Warp Table's canvas table.
 - **Previous and next** work for the records of one table column, at most 500, in the order they are on the screen. They are not available from an infolist entry, a select or the Blade component.
 - **Hover is for mouse users.** On touch screens, a tap opens the slide-over.

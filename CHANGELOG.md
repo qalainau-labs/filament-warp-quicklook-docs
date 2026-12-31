@@ -2,6 +2,14 @@
 
 All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
+## [1.7.0] - 2026-12-31
+
+Run `php artisan filament:assets` after this update.
+
+### Added
+
+- `QuickLook::cardInSlideOver()` shows the `cardActions()` buttons and the recent `entries()` in the slide-over too, so they can be used on a phone, where there is no hover card. Choose one of them with `cardInSlideOver(entries: false)` or `cardInSlideOver(actions: false)`. Off by default.
+
 ## [1.6.1] - 2026-12-31
 
 Run `php artisan filament:assets` after this update.
