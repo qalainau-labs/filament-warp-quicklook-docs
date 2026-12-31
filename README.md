@@ -208,7 +208,7 @@ With `textOpens: 'page'`:
 - With the keyboard, Tab stops on the link: Enter opens the page, Space opens Quick Look. If the text has no page to open, Tab stops on the icon.
 - The text has no dotted underline, because it no longer opens Quick Look.
 
-The icon works on `TextColumn` and `TextEntry`; other columns and entries throw a `LogicException`. It is placed after your own `suffix()`. A row without a value, or whose record the viewer may not see, has no icon. Tables drawn by Warp Table do not show the icon: with the default `textOpens` the cell still opens Quick Look, but with `textOpens: 'page'` it only opens the page, so leave `textOpens` out there.
+The icon works on `TextColumn` and `TextEntry`; other columns and entries throw a `LogicException`. It is placed after your own `suffix()`, and links and buttons in your suffix keep working. A row without a value, or whose record the viewer may not see, has no icon. Tables drawn by Warp Table do not show the icon: with the default `textOpens` the cell still opens Quick Look, but with `textOpens: 'page'` it only opens the page, so leave `textOpens` out there.
 
 ### Previewing files
 
@@ -453,6 +453,7 @@ The setting applies to the hover card, the pinned card and the comparison table.
 - **Closing:** Esc, the close button, or a click outside. Focus returns to the element that opened it, or, after Previous or Next, to the mark of the record that was shown (when it is on the page).
 - **On touch screens** there is no hover: a tap opens the slide-over directly. On a phone, the slide-over is full width.
 - **From inside another modal** (an action modal with an infolist, for example) it opens on top. Esc closes only the slide-over, and focus returns into the modal. An action modal opened from the slide-over's own buttons sits on top of it, and Esc closes that first.
+- **When the server fails** while a record is being opened, the slide-over says that the preview could not be loaded and offers “Try again”.
 - **When the record goes away** while the slide-over is open (deleted, or the permission was taken away), the next request shows “This record could not be found.” instead of failing.
 
 ### The card
@@ -716,6 +717,7 @@ A record the viewer may not see is simply not marked; the cell looks exactly lik
 
 - **Signed tokens.** The cell does not carry the record's ID in the clear. It carries a token made on the server when the page is drawn: the kind of record, the record key, and a signature (HMAC-SHA256 with your `APP_KEY`, mixed with the panel id and the current tenant). Only records you put `quickLook()` on can be asked for. Changing the key or the kind makes the signature fail.
 - **Everything is checked again on every request.** A valid token is not a permission. For each request — card, open, go deeper, step, go back — the server finds the record again with the look's own query (scoped to the tenant) and checks the view permission. A wrong signature, a record that cannot be found, a record of another tenant and a record the viewer may not see all give the same answer, “not found”, so no one learns whether a record exists. No exception is thrown.
+- **A token is not tied to one user, and the preview does not run page middleware.** The preview component is on every page of the panel, so a signed-in user who gets hold of a token can use it from any page. What decides is the view permission: the policy, the resource's `canView()`, or `authorize()` on the look. If you limit a part of the panel only with middleware on its pages, repeat that rule in the policy or with `->authorize(fn (Customer $record): bool => …)`; otherwise its records can be previewed without it.
 - **The state of the slide-over** (the open records, the previous/next list, the position) is locked in Livewire and also re-checked on each use. Only the token strings are kept, never the records.
 - **Length and shape limits:** keys longer than 255 characters, or not in the shape of the key (numbers for integer keys, a UUID or ULID for models with `HasUuids` or `HasUlids`), are refused before the database is touched. Any other key that the database rejects (a string sent to a `uuid` column, for example) is looked up inside a savepoint and answered with “not found”, so the rest of the request and the transaction around it keep working; the previous/next list is limited to 500 well-formed tokens; the “go deeper” history to 20.
 - **The eye button of a select** carries a “any record of this kind” token (signed, so only for models you wrote `quickLook()` on); the record key that the browser sends with it is checked by the look's query and the view permission, like any other.

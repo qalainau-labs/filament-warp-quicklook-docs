@@ -2,6 +2,23 @@
 
 All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
+## [1.6.1] - 2026-12-31
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- Inside a `RepeatableEntry`, `quickLook()` opened the record of the last row from every row. Each row now opens its own record. This also applies to `icon: true`.
+- A link or a button that you put inside a marked cell, for example in `suffix()`, did not work: the click opened Quick Look. It now works as usual, and the rest of the cell still opens Quick Look.
+- When the server answered with an error while the slide-over was opening, an empty slide-over stayed on the screen. It now says that the preview could not be loaded and has a “Try again” button.
+- HTML entities such as `&#039;` were shown as they are when the text had no HTML tags. They are now shown as characters in titles, descriptions, details, badges and recent entries.
+- On a phone, a long “Back to …” link ran under the close button of the slide-over and made it scroll sideways. It is now cut before the button.
+- In a narrow column that wraps, the icon after the text could drop to a line of its own. It now stays with the last word.
+
+### Changed
+
+- The “Security” section of the README explains that a token is not tied to one user, and that page middleware does not protect the preview.
+
 ## [1.6.0] - 2026-12-30
 
 Run `php artisan filament:assets` after this update.
