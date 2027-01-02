@@ -2,6 +2,14 @@
 
 All notable changes to `qalainau/filament-warp-quicklook` are documented here.
 
+## [1.7.1] - 2027-01-02
+
+Run `php artisan filament:assets` after this update.
+
+### Fixed
+
+- Hovering or moving keyboard focus onto a link or button you put inside a marked cell (for example in `suffix()`) no longer shows the Quick Look hover card. Hovering the rest of the cell, or the entry's own `url()` link, still shows the card.
+
 ## [1.7.0] - 2026-12-31
 
 Run `php artisan filament:assets` after this update.
